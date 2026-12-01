@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Battery RUL Predictor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE work tool from a class project, precise like a test instrument
+   IDEA the front panel of a battery test channel: settings on one side, the readout on the other
+   PICTURE a cell drawn as a gauge of its life in EFC (used, predicted remaining, 10-90% range), then the prediction after each test
+   COLOUR the project poster: gold field, cardinal accent, warm ink on white; the same at night
+   TYPE Archivo 800 for the title and the readout, Archivo for text
+   LAYOUT laptop: gold title band, inputs left and readout right; phone: title, readout, inputs, notes */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#141213);--ink:light-dark(#1f1c1c,#f1ede8);--muted:light-dark(#5e5856,#b3aca6);--line:light-dark(#e6e0d5,#38322f);--panel:light-dark(#fdf6dd,#1e1a18);--field:light-dark(#ffffff,#141213);--used:light-dark(#3d3735,#8f8782);--on-used:light-dark(#ffffff,#141213);--acc:light-dark(#be1c33,#e8475b);--gold:#f4c828;--on-gold:#1f1c1c}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,Arial,sans-serif;overflow-x:clip}
+.band{padding-block:clamp(24px,3.5vw,48px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+header.band{background:var(--gold);color:var(--on-gold);padding-block:clamp(20px,3vw,36px)}
+h1{font-weight:800;font-size:clamp(32px,4.4vw,48px);line-height:1.05;letter-spacing:-.02em;margin:0 0 10px;text-wrap:balance}
+header p{margin:0;max-width:68ch;font-size:17px}
+h2{font-size:20px;line-height:1.2;margin:0 0 12px;letter-spacing:-.01em}
+.main{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:clamp(20px,3vw,40px);align-items:start}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:18px}
+.panel+.panel{margin-top:18px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px}
+label{display:block;font-weight:600;font-size:15px;margin-bottom:4px}
+.unit{position:relative}
+.unit span{position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;font-size:15px}
+input{font:inherit;font-size:16px;width:100%;height:44px;padding:0 44px 0 10px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:8px;background:var(--field);color:var(--ink)}
+input:focus-visible,button:focus-visible,svg:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.hint{font-size:13px;color:var(--muted);margin:4px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+button{font:inherit;font-size:15px;font-weight:600;min-height:44px;padding:0 14px;border-radius:8px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);background:var(--field);color:var(--ink);cursor:pointer}
+button:hover{border-color:var(--ink)}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-size:13px;font-weight:600;color:var(--muted);text-align:left;padding:0 6px 6px}
+td{padding:4px 6px;border-top:1px solid var(--line);vertical-align:middle}
+td.n{color:var(--muted);width:2em;font-variant-numeric:tabular-nums}
+td input{padding:0 8px;height:40px;min-width:72px}
+td.out{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+td.out small{display:block;color:var(--muted);font-size:13px}
+.rm{min-height:40px;width:40px;padding:0;font-size:20px;line-height:1}
+.row{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;align-items:center}
+.readout{display:grid;gap:4px}
+.label{font-weight:600;color:var(--muted);margin:0}
+.hero{font-weight:800;font-size:clamp(56px,8vw,88px);line-height:1;letter-spacing:-.03em;margin:2px 0 6px}
+.hero small{font-size:.32em;font-weight:600;letter-spacing:0;margin-left:.25em;color:var(--muted)}
+.sub{margin:0;font-size:17px}
+.sub b{white-space:nowrap}
+.gauge{position:relative;height:126px;margin-top:14px}
+.gauge svg,.fig svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--muted);margin:2px 0 0}
+.key i{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.fig{position:relative;height:300px}
+svg text{font:13px Archivo,Arial,sans-serif;fill:var(--muted);paint-order:stroke;stroke:var(--bg);stroke-width:4px}
+.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.4;box-shadow:0 2px 8px rgba(0,0,0,.12);white-space:nowrap;display:none}
+.tip b{font-size:15px}
+.note{margin:12px 0 0;padding:10px 12px;border-radius:8px;border:1px solid var(--acc);font-size:15px;display:none}
+.dim{opacity:.35;transition:opacity .2s}
+.notice{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:15px;margin:0 0 12px}
+.notice:empty{display:none}
+details{margin:12px 0 0}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+textarea{font:inherit;font-size:16px;width:100%;min-height:140px;padding:8px 10px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:8px;background:var(--field);color:var(--ink);resize:vertical}
+select{font:inherit;font-size:16px;width:100%;height:44px;padding:0 8px;border:1px solid color-mix(in srgb,var(--ink) 30%,transparent);border-radius:8px;background:var(--field);color:var(--ink)}
+.check{display:flex;align-items:center;gap:10px;font-weight:600;font-size:15px;min-height:44px;margin:8px 0 0}
+.check input{width:22px;height:22px;padding:0;margin:0;accent-color:var(--acc)}
+.exlabel{font-size:13px;color:var(--muted);margin:16px 0 6px}
+.chart-head{margin:22px 0 2px}
+.about{border-top:1px solid var(--line)}
+.cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(18px,3vw,40px)}
+.cols p{margin:0 0 10px;max-width:68ch}
+a{color:var(--acc)}
+#mini{position:fixed;top:0;left:0;right:0;z-index:5;background:var(--gold);color:var(--on-gold);padding:8px 16px;font-weight:600;font-size:15px;display:none}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}.result{order:-1}.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.panel{padding:14px}th,td{padding-left:3px;padding-right:3px}td input{min-width:56px}.fig{height:260px}}
+@media(max-width:340px){.fields{grid-template-columns:minmax(0,1fr)}}
+@media(min-width:761px) and (min-height:820px){.result{position:sticky;top:16px}}
+@media(prefers-reduced-motion:reduce){.dim{transition:none}}
+</style>
+</head>
+<body>
+<div id="mini" aria-hidden="true"></div>
+<header class="band"><div class="wrap">
+<h1>Battery RUL predictor</h1>
+<p>Enter any battery’s record: how it is cycled and its capacity at each check. The models from the project run in this page and predict how many equivalent full cycles (EFC) it has left before its capacity falls to 80% of rated, with a 10–90% range.</p>
+</div></header>
+
+<main class="band"><div class="wrap main">
+<section class="inputs" aria-label="Inputs">
+<div class="panel" id="quick">
+<h2>Quick check from current values</h2>
+<div class="fields">
+<div><label for="qcyc">Cycle count</label><div class="unit"><input id="qcyc" type="number" inputmode="decimal" min="0" step="1" placeholder="300"><span>cycles</span></div></div>
+<div><label for="qcap">Maximum capacity</label><div class="unit"><input id="qcap" type="number" inputmode="decimal" min="0" step="0.1" placeholder="92"><span>%</span></div></div>
+</div>
+<label class="check"><input id="qnew" type="checkbox" checked>It was 100% when new</label>
+<div class="row"><button id="quickgo" type="button">Predict from these values</button><span id="quickmsg" class="hint" role="status"></span></div>
+<p class="hint">Phones and laptops show both numbers in their battery settings (on an iPhone: Settings, Battery, Battery Health). Set the usage conditions below to match how you charge and use the battery.</p>
+</div>
+<div class="panel">
+<h2>Usage conditions</h2>
+<div class="row" style="margin:0 0 12px"><button id="phone" type="button">Typical phone use</button><span class="hint">Fills 1C, 0.2C, 60% and 1 per day</span></div>
+<div class="fields">
+<div><label for="chg">Charge rate</label><div class="unit"><input id="chg" type="number" inputmode="decimal" step="0.05" min="0"><span>C</span></div><p class="hint">Fast charging is about 1C, a 5 W charger about 0.4C. Training data: 0.50–3.01C</p></div>
+<div><label for="dis">Discharge rate</label><div class="unit"><input id="dis" type="number" inputmode="decimal" step="0.05" min="0"><span>C</span></div><p class="hint">A phone in normal use draws about 0.2C; below 0.49C the model uses 0.49C. Training data: 0.49–2.48C</p></div>
+<div><label for="dod">Depth of discharge</label><div class="unit"><input id="dod" type="number" inputmode="decimal" step="1" min="0" max="100"><span>%</span></div><p class="hint">The share of the battery you use between charges: from 20% to 80% is 60%. Training data: 3.5–99.5%</p></div>
+<div><label for="day">EFC per day</label><div class="unit"><input id="day" type="number" inputmode="decimal" step="0.05" min="0"><span>/day</span></div><p class="hint">How many full batteries you use a day: once a day is 1. Used for months; 0 skips it</p></div>
+</div>
+</div>
+<div class="panel">
+<h2>Your battery’s record</h2>
+<p class="notice" id="presetline"></p>
+<div class="row" style="margin:0 0 10px"><button id="clear" type="button">Clear the table</button></div>
+<div class="scroll"><table>
+<thead><tr><th>Check</th><th>EFC used</th><th>Capacity (% of rated)</th><th style="text-align:right">Predicted RUL</th><th><span class="sr" hidden>Remove</span></th></tr></thead>
+<tbody id="rows"></tbody>
+</table></div>
+<div class="row"><button id="add" type="button">Add a check</button><button id="copy" type="button">Copy result</button><span id="copied" class="hint" role="status"></span></div>
+<p class="hint">One row per capacity check, oldest first. EFC used is the charge discharged so far divided by the rated capacity; the cycle count a phone or laptop reports is close to it. Capacity is the full-charge capacity in % of the rated (design) capacity. The training cells started near 113% and reached their end of life at 80%.</p>
+<details id="pastebox"><summary>Paste a record from a spreadsheet or file</summary>
+<p class="hint">One check per line: EFC used (or cycle count), then capacity, separated by a comma, tab or space. Lines without two numbers, such as a header, are skipped.</p>
+<textarea id="paste" aria-label="Record to paste" spellcheck="false" placeholder="0, 100&#10;180, 96.4&#10;350, 93.0&#10;520, 90.1"></textarea>
+<div class="fields" style="margin-top:10px"><div><label for="unit">Capacity is given in</label><select id="unit"><option value="pct">% of rated</option><option value="abs">mAh or mWh</option></select></div><div><label for="rated">Rated capacity</label><input id="rated" type="number" inputmode="decimal" step="any" min="0" placeholder="4000"><p class="hint">Same unit as the record</p></div></div>
+<div class="row"><button id="usepaste" type="button">Use these values</button><span id="pastemsg" class="hint" role="status"></span></div>
+</details>
+<p class="exlabel">Examples from the training data</p>
+<div class="chips" id="presets" role="group" aria-label="Examples"></div>
+</div>
+</section>
+
+<section class="result" aria-label="Prediction">
+<div class="readout" id="readout">
+<p class="label" id="when">Predicted remaining life</p>
+<div class="hero" id="rul">–<small>EFC</small></div>
+<p class="sub" id="range">Loading the models…</p>
+<p class="sub" id="months"></p>
+</div>
+<div class="gauge" id="gbox"><svg id="gauge" role="img" aria-label="Life of the cell in EFC"></svg></div>
+<p class="key"><span><i style="background:var(--used)"></i>Used</span><span><i style="background:var(--acc)"></i>Remaining, up to the low end of the range</span><span><i style="background:color-mix(in srgb,var(--acc) 28%,transparent)"></i>10–90% range of the end of life</span><span><i style="background:var(--ink);width:3px"></i>Predicted end of life</span></p>
+<p class="note" id="note" role="status"></p>
+<h2 class="chart-head">Prediction after each check</h2>
+<p class="key" id="ckey"><span><i style="background:var(--acc);height:3px"></i>Predicted RUL</span><span><i style="background:color-mix(in srgb,var(--acc) 22%,transparent)"></i>10–90% range</span><span id="tkey"><i style="background:transparent;border:2px solid var(--ink);border-radius:50%;width:10px;height:10px"></i>True RUL of this cell</span></p>
+<div class="fig" id="fig"><svg id="chart" tabindex="0" aria-label="Predicted RUL after each check; use the arrow keys to step through the checks"></svg><div class="tip" id="tip"></div></div>
+</section>
+</div></main>
+
+<section class="band about"><div class="wrap cols">
+<div><h2>What runs here</h2><p>For each test the page computes the seven inputs of the project: capacity, EFC used, capacity lost since the first test, the fade slope over the last two tests, and the three usage conditions. Five LSTM + attention + Swish networks give the predicted RUL, averaged; five quantile LSTMs give the 10–90% range.</p><p>All ten were trained on the 245 cells of the ISU-ILCC dataset, as in section 16 of the training notebook. This page runs the same weights in your browser and matches the notebook's output to within 0.0001%; nothing you enter leaves the page.</p></div>
+<div><h2>How far to trust it</h2><p>On usage conditions held out from training, the attention + Swish LSTM had a mean absolute error of 147 EFC (140 EFC for the average of five models), and about 220–230 EFC in the first 20% of life. The 10–90% range contained 73% of the true values on held-out groups, and 69% in the last 20% of life.</p><p>The examples are cells from the training data, so they flatter the model; even so, G20C1's prediction misses by more than 100 EFC.</p></div>
+<div><h2>Limits</h2><p>The models learned from 250 mAh NMC/graphite pouch cells cycled at 30 °C with constant currents. Phones, cars and other batteries see changing temperatures and loads, so treat their results as indicative. Usage conditions outside the training range are replaced by the nearest end of the range, and the page says so.</p><p>Code, data and the report: <a href="https://github.com/junbo9/battery-rul-lstm-attention">github.com/junbo9/battery-rul-lstm-attention</a></p></div>
+</div></section>
+
+<script src="rulmodel.js"></script>
+<script>
+{
+const PRESETS = [{"id":"G13C4","label":"notebook example","chg":3.0,"dis":0.5,"dod":47.0,"rows":[[0,113.7],[52,100.8],[103,97.7],[154,96.6],[209,96.3],[264,95.5]],"truth":[549,498,446,395,340,285]},{"id":"G33C3","label":"shallow cycling","chg":2.0,"dis":1.2,"dod":35.5,"rows":[[0,113.8],[36,112.8],[71,111.9],[143,110.0],[213,108.3],[282,107.1],[347,106.3],[417,105.5]],"truth":[1377,1341,1306,1234,1164,1095,1030,959]},{"id":"G20C1","label":"deep cycling","chg":0.8,"dis":0.5,"dod":97.9,"rows":[[0,113.2],[25,112.4],[51,111.3],[97,109.5],[144,107.3]],"truth":[338,313,288,241,194]}];
+const KEY = 'battery-rul-predictor-v1';
+const $ = id => document.getElementById(id);
+const fmt = v => Math.round(v).toLocaleString('en-US');
+const NAMES = {c_chg: ['Charge rate', 'C', 1], c_dis: ['Discharge rate', 'C', 1], dod: ['Depth of discharge', '%', 100]};
+let predictor = null, rows = [], presetId = null, last = null, hover = -1;
+
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify({chg: $('chg').value, dis: $('dis').value, dod: $('dod').value, day: $('day').value, rows, presetId})); } catch (e) {}
+}
+function restore() {
+  try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && Array.isArray(s.rows) && s.rows.length) return s; } catch (e) {}
+  return null;
+}
+
+function renderPresets() {
+  $('presets').innerHTML = PRESETS.map(p => `<button type="button" data-p="${p.id}" aria-pressed="${p.id === presetId}">${p.id} · ${p.label}</button>`).join('');
+  const p = PRESETS.find(q => q.id === presetId);
+  $('presetline').textContent = p ? `Showing example cell ${p.id} from the training data (charge ${p.chg}C, discharge ${p.dis}C, DoD ${p.dod}%); its true RUL at the last check was ${fmt(p.truth[p.truth.length - 1])} EFC. Type your battery’s values over it, paste a record below, or clear the table.` : '';
+}
+function renderRows() {
+  $('rows').innerHTML = rows.map((r, i) => `<tr><td class="n">${i + 1}</td>
+<td><input id="efc-${i}" data-i="${i}" data-k="efc" type="number" inputmode="decimal" step="any" min="0" aria-label="EFC used at check ${i + 1}"></td>
+<td><input id="cap-${i}" data-i="${i}" data-k="cap" type="number" inputmode="decimal" step="any" min="0" aria-label="Capacity at check ${i + 1}, % of rated"></td>
+<td class="out" id="out-${i}">–</td>
+<td><button type="button" class="rm" data-rm="${i}" aria-label="Remove check ${i + 1}" ${rows.length < 2 ? 'disabled' : ''}>×</button></td></tr>`).join('');
+  rows.forEach((r, i) => { $('efc-' + i).value = r.efc; $('cap-' + i).value = r.cap; });
+}
+function applyPreset(p) {
+  $('chg').value = p.chg; $('dis').value = p.dis; $('dod').value = p.dod;
+  rows = p.rows.map(r => ({efc: String(r[0]), cap: String(r[1])}));
+  presetId = p.id; renderPresets(); renderRows(); update();
+}
+function edited() { if (presetId) { presetId = null; renderPresets(); } }
+
+function readInputs() {
+  const num = v => (v === '' || v == null) ? NaN : Number(v);
+  const chg = num($('chg').value), dis = num($('dis').value), dod = num($('dod').value), day = num($('day').value);
+  const errors = [];
+  if (!(chg > 0)) errors.push('Enter a charge rate above 0.');
+  if (!(dis > 0)) errors.push('Enter a discharge rate above 0.');
+  if (!(dod > 0 && dod <= 100)) errors.push('Enter a depth of discharge between 0 and 100%.');
+  const caps = rows.map(r => num(r.cap)), efcs = rows.map(r => num(r.efc));
+  const empty = rows.every(r => String(r.cap).trim() === '' && String(r.efc).trim() === '');
+  rows.forEach((r, i) => {
+    if (!isFinite(caps[i]) || !isFinite(efcs[i])) errors.push(`Check ${i + 1}: enter both EFC used and capacity.`);
+    else if (caps[i] > 130) errors.push(`Check ${i + 1}: ${caps[i]}% looks too high; enter capacity in % of the rated capacity.`);
+    else if (efcs[i] < 0) errors.push(`Check ${i + 1}: EFC used cannot be negative.`);
+    else if (i > 0 && isFinite(efcs[i - 1]) && !(efcs[i] > efcs[i - 1])) errors.push(`Check ${i + 1}: EFC used must be larger than at check ${i}.`);
+  });
+  const eol = caps.findIndex(c => c < 80);   // first check below the end-of-life threshold
+  return {chg, dis, dod, day, caps, efcs, errors, empty, eol};
+}
+
+function note(lines) {
+  const n = $('note');
+  n.textContent = lines.join(' ');
+  n.style.display = lines.length ? 'block' : 'none';
+}
+
+function update() {
+  const inp = readInputs();
+  save();
+  if (!predictor) return;
+  const res = ['readout', 'gbox', 'fig'].map($);
+  if (inp.empty) {
+    last = null; res.forEach(e => e.classList.remove('dim')); note([]);
+    $('when').textContent = 'Predicted remaining life'; $('rul').innerHTML = '–<small>EFC</small>';
+    $('range').textContent = 'Enter at least one capacity check, or paste a record.'; $('months').textContent = '';
+    $('gauge').innerHTML = ''; $('chart').innerHTML = ''; $('tip').style.display = 'none'; $('tkey').style.display = 'none';
+    return;
+  }
+  if (inp.errors.length) { note(inp.errors.slice(0, 3)); res.forEach(e => e.classList.add('dim')); return; }
+  res.forEach(e => e.classList.remove('dim'));
+  if (inp.eol >= 0) {                          // already past 80%: report it instead of predicting
+    const i = inp.eol;
+    const cross = i > 0 ? inp.efcs[i - 1] + (inp.caps[i - 1] - 80) / (inp.caps[i - 1] - inp.caps[i]) * (inp.efcs[i] - inp.efcs[i - 1]) : null;
+    last = null;
+    $('when').textContent = `Remaining life at check ${i + 1}`;
+    $('rul').innerHTML = '0<small>EFC</small>';
+    $('range').textContent = `At ${inp.caps[i]}% of rated capacity, this battery is below 80% and has reached its end of life as defined here.`;
+    $('months').textContent = cross !== null ? `It crossed 80% at about ${fmt(cross)} EFC.` : '';
+    note(['The models learned only from checks above 80%, so they cannot say how much longer this battery will keep working. It can still be used, with shorter run time per charge; phone makers such as Apple suggest a replacement below 80%.']);
+    $('gauge').innerHTML = ''; $('chart').innerHTML = ''; $('tip').style.display = 'none'; $('tkey').style.display = 'none';
+    rows.forEach((row, k) => { $('out-' + k).textContent = '–'; });
+    $('mini').textContent = 'End of life reached (below 80%)';
+    return;
+  }
+  const r = predictor.predict(inp.caps, inp.efcs, inp.chg, inp.dis, inp.dod / 100);
+  const p = PRESETS.find(q => q.id === presetId);
+  last = {inp, r, truth: p ? p.truth : null};
+  const T = inp.caps.length - 1;
+  $('when').textContent = `Predicted remaining life after check ${T + 1}`;
+  $('rul').innerHTML = `${fmt(r.mean[T])}<small>EFC</small>`;
+  $('range').innerHTML = `10–90% range <b>${fmt(r.low[T])}–${fmt(r.high[T])} EFC</b>`;
+  const m = v => (v / inp.day / 30.4).toFixed(1);
+  $('months').innerHTML = inp.day > 0 ? `About <b>${m(r.mean[T])} months</b> at ${inp.day} EFC per day (range ${m(r.low[T])}–${m(r.high[T])})` : '';
+  $('mini').textContent = `RUL ${fmt(r.mean[T])} EFC · range ${fmt(r.low[T])}–${fmt(r.high[T])}`;
+  rows.forEach((row, i) => { $('out-' + i).innerHTML = `${fmt(r.mean[i])}<small>${fmt(r.low[i])}–${fmt(r.high[i])}</small>`; });
+  const notes = r.clipped.map(c => { const [name, unit, k] = NAMES[c.name];
+    return `${name} ${+(c.value * k).toFixed(2)}${unit} is outside the training data (${+(c.lo * k).toFixed(2)}–${+(c.hi * k).toFixed(2)}${unit}); the model used ${+(c.used * k).toFixed(2)}${unit}.`; });
+  if (inp.efcs[0] === 0 && inp.caps[0] < 105) notes.push('The training cells started near 113% of rated capacity, so a battery that starts near 100% lies outside the data; read the result as indicative.');
+  if (inp.caps.length === 1 && inp.efcs[0] > 0) notes.push('With one check the model cannot see how fast the capacity is falling; if you know the capacity when new, add it as a first row at EFC 0.');
+  note(notes);
+  $('tkey').style.display = last.truth ? '' : 'none';
+  drawGauge(); drawChart();
+}
+
+let measure = null;
+function textW(s) {
+  measure = measure || document.createElement('canvas').getContext('2d');
+  measure.font = '600 14px Archivo, Arial, sans-serif';
+  return measure.measureText(s).width;
+}
+
+function drawGauge() {
+  const s = $('gauge'), W = s.clientWidth;
+  if (!last || !W) return;
+  const {inp, r} = last, T = inp.caps.length - 1;
+  const used = inp.efcs[T], lo = used + r.low[T], mid = used + r.mean[T], hi = used + r.high[T];
+  const bx = 1, by = 10, bw = W - 14, bh = 62, pad = 5, ix = bx + pad, iw = bw - 2 * pad;
+  const X = v => ix + iw * Math.max(0, Math.min(1, v / (hi * 1.03)));
+  const seg = (a, b, fill, extra = '') => `<rect x="${X(a)}" y="${by + pad}" width="${Math.max(0, X(b) - X(a))}" height="${bh - 2 * pad}" fill="${fill}" ${extra}/>`;
+  const inside = (a, b, label, color) => (X(b) - X(a) > textW(label) + 18) ? `<text x="${X(a) + 10}" y="${by + bh / 2 + 5}" style="font-weight:600;font-size:14px;fill:${color};stroke:none">${label}</text>` : '';
+  const midX = X(mid), endLabel = `Predicted end of life ${fmt(mid)} EFC`, ew = textW(endLabel);
+  const lx = Math.min(Math.max(midX, ew / 2), W - ew / 2);
+  s.innerHTML = `<defs><clipPath id="cell"><rect x="${ix}" y="${by + pad}" width="${iw}" height="${bh - 2 * pad}" rx="7"/></clipPath>
+<pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="7" height="7" fill="color-mix(in srgb, var(--acc) 22%, transparent)"/><line x1="0" y1="0" x2="0" y2="7" stroke="var(--acc)" stroke-width="2" opacity=".45"/></pattern></defs>
+<rect x="${bx}" y="${by}" width="${bw}" height="${bh}" rx="12" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>
+<rect x="${bx + bw}" y="${by + bh / 2 - 13}" width="9" height="26" rx="3" fill="var(--ink)"/>
+<g clip-path="url(#cell)">${seg(0, used, 'var(--used)')}${seg(used, lo, 'var(--acc)')}${seg(lo, hi, 'url(#hatch)')}</g>
+${inside(0, used, `Used ${fmt(used)}`, 'var(--on-used)')}${inside(used, lo, `${fmt(r.mean[T])} left`, '#fff')}
+<line x1="${midX}" x2="${midX}" y1="${by - 6}" y2="${by + bh + 6}" stroke="var(--ink)" stroke-width="3"/>
+<text x="${lx}" y="${by + bh + 26}" text-anchor="middle" style="fill:var(--ink);font-weight:600;font-size:14px">${endLabel}</text>
+<text x="${bx}" y="${by + bh + 46}">0 EFC</text>
+<text x="${W}" y="${by + bh + 46}" text-anchor="end">10–90%: ${fmt(lo)}–${fmt(hi)} EFC</text>`;
+}
+
+function ticks(a, b, n) {
+  const raw = (b - a) / n, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+  const step = (f < 1.5 ? 1 : f < 3 ? 2 : f < 7 ? 5 : 10) * p, out = [];
+  for (let v = Math.ceil(a / step) * step; v <= b + 1e-9; v += step) out.push(+v.toFixed(6));
+  return out;
+}
+
+function drawChart() {
+  const s = $('chart'), W = s.clientWidth, H = s.clientHeight;
+  if (!last || !W) return;
+  const {inp, r, truth} = last, n = inp.efcs.length;
+  const m = {l: 50, r: 54, t: 16, b: 40};
+  let x0 = inp.efcs[0], x1 = inp.efcs[n - 1];
+  if (x1 - x0 < 1) { x0 = Math.max(0, x0 - 25); x1 = x0 + 50; }
+  const top = Math.max(...r.high, ...(truth || [0])) * 1.08;
+  const yt = ticks(0, top, H < 280 ? 3 : 5), y1 = Math.max(top, yt[yt.length - 1]);
+  const X = v => m.l + (W - m.l - m.r) * (v - x0) / (x1 - x0), Y = v => H - m.b - (H - m.t - m.b) * v / y1;
+  const xt = ticks(x0, x1, W < 520 ? 3 : 6);
+  const pts = (arr) => arr.map((v, i) => `${X(inp.efcs[i]).toFixed(1)},${Y(v).toFixed(1)}`);
+  const band = n > 1 ? `<path d="M${pts(r.high).join('L')}L${pts(r.low).reverse().join('L')}Z" fill="color-mix(in srgb, var(--acc) 22%, transparent)"/>`
+    : `<line x1="${X(inp.efcs[0])}" x2="${X(inp.efcs[0])}" y1="${Y(r.low[0])}" y2="${Y(r.high[0])}" stroke="color-mix(in srgb, var(--acc) 35%, transparent)" stroke-width="10" stroke-linecap="round"/>`;
+  let g = yt.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${Y(v) + 4}" text-anchor="end">${fmt(v)}</text>`).join('');
+  g += xt.map(v => `<text x="${X(v)}" y="${H - m.b + 20}" text-anchor="middle">${fmt(v)}</text>`).join('');
+  g += `<text x="${W - m.r}" y="${H - 4}" text-anchor="end">EFC used</text><text x="${m.l - 8}" y="${m.t - 4}" text-anchor="end">RUL</text>`;
+  g += band + (n > 1 ? `<path d="M${pts(r.mean).join('L')}" fill="none" stroke="var(--acc)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>` : '');
+  if (truth && truth.length === n) g += truth.map((v, i) => `<circle cx="${X(inp.efcs[i])}" cy="${Y(v)}" r="4.5" fill="var(--bg)" stroke="var(--ink)" stroke-width="2"/>`).join('');
+  g += r.mean.map((v, i) => `<circle cx="${X(inp.efcs[i])}" cy="${Y(v)}" r="4.5" fill="var(--acc)" stroke="var(--bg)" stroke-width="2"/>`).join('');
+  g += `<text x="${X(inp.efcs[n - 1]) + 10}" y="${Y(r.mean[n - 1]) + 4}" style="fill:var(--ink);font-weight:600">${fmt(r.mean[n - 1])}</text>`;
+  g += `<line id="cross" y1="${m.t}" y2="${H - m.b}" stroke="var(--ink)" stroke-width="1" visibility="hidden"/>`;
+  s.innerHTML = g;
+  last.X = X; last.Y = Y;
+  showTip(hover < n ? hover : -1);
+}
+
+function showTip(i) {
+  hover = i;
+  const tip = $('tip'), cross = $('cross');
+  if (!last || !cross || i < 0) { tip.style.display = 'none'; if (cross) cross.setAttribute('visibility', 'hidden'); return; }
+  const {inp, r, truth, X, Y} = last, x = X(inp.efcs[i]);
+  cross.setAttribute('x1', x); cross.setAttribute('x2', x); cross.setAttribute('visibility', 'visible');
+  tip.replaceChildren();
+  const line = (text, bold) => { const d = document.createElement('div'); if (bold) { const b = document.createElement('b'); b.textContent = text; d.append(b); } else d.textContent = text; tip.append(d); };
+  line(`${fmt(r.mean[i])} EFC predicted`, true);
+  line(`10–90% range ${fmt(r.low[i])}–${fmt(r.high[i])}`);
+  if (truth && truth.length === inp.efcs.length) line(`True RUL ${fmt(truth[i])}`);
+  line(`Check ${i + 1} · ${fmt(inp.efcs[i])} EFC used`);
+  tip.style.display = 'block';
+  const W = $('fig').clientWidth, tw = tip.offsetWidth;
+  tip.style.left = Math.min(Math.max(x + 12, 0), W - tw) + 'px';
+  tip.style.top = Math.max(0, Y(r.high[i]) - 10) + 'px';
+}
+
+const chart = $('chart');
+chart.addEventListener('pointermove', e => {
+  if (!last || !last.X) return;
+  const x = e.clientX - chart.getBoundingClientRect().left;
+  let best = 0;
+  last.inp.efcs.forEach((v, i) => { if (Math.abs(last.X(v) - x) < Math.abs(last.X(last.inp.efcs[best]) - x)) best = i; });
+  showTip(best);
+});
+chart.addEventListener('pointerleave', () => showTip(-1));
+chart.addEventListener('keydown', e => {
+  if (!last) return;
+  const n = last.inp.efcs.length;
+  if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); showTip(Math.min(n - 1, Math.max(0, (hover < 0 ? (e.key === 'ArrowRight' ? -1 : n) : hover) + (e.key === 'ArrowRight' ? 1 : -1)))); }
+  if (e.key === 'Escape') showTip(-1);
+});
+chart.addEventListener('blur', () => showTip(-1));
+
+$('presets').addEventListener('click', e => { const b = e.target.closest('button[data-p]'); if (b) applyPreset(PRESETS.find(p => p.id === b.dataset.p)); });
+$('rows').addEventListener('input', e => { const t = e.target; if (t.dataset.k) { rows[+t.dataset.i][t.dataset.k] = t.value; edited(); update(); } });
+$('rows').addEventListener('click', e => { const b = e.target.closest('button[data-rm]'); if (b && rows.length > 1) { rows.splice(+b.dataset.rm, 1); edited(); renderRows(); update(); } });
+['chg', 'dis', 'dod'].forEach(id => $(id).addEventListener('input', () => { edited(); update(); }));
+$('day').addEventListener('input', update);
+$('add').addEventListener('click', () => {
+  const lastRow = rows[rows.length - 1] || {efc: '', cap: ''};
+  if (String(lastRow.efc).trim() === '') { rows.push({efc: '', cap: ''}); edited(); renderRows(); update(); $('efc-' + (rows.length - 1)).focus(); return; }
+  const prev = rows.length > 1 ? Number(rows[rows.length - 2].efc) : 0, step = Math.max(10, Math.round(Number(lastRow.efc) - prev) || 50);
+  rows.push({efc: String(Math.round(Number(lastRow.efc) + step)), cap: lastRow.cap});
+  edited(); renderRows(); update(); $('cap-' + (rows.length - 1)).focus();
+});
+$('copy').addEventListener('click', () => {
+  if (!last) return;
+  const {inp, r} = last, T = inp.caps.length - 1;
+  const text = `Predicted RUL after check ${T + 1}: ${fmt(r.mean[T])} EFC (10-90% range ${fmt(r.low[T])}-${fmt(r.high[T])} EFC)` +
+    (inp.day > 0 ? `, about ${(r.mean[T] / inp.day / 30.4).toFixed(1)} months at ${inp.day} EFC per day` : '') +
+    `. Inputs: charge ${inp.chg}C, discharge ${inp.dis}C, DoD ${inp.dod}%; EFC used ${inp.efcs.join(', ')}; capacity (% of rated) ${inp.caps.join(', ')}.`;
+  const done = msg => { $('copied').textContent = msg; setTimeout(() => { $('copied').textContent = ''; }, 2500); };
+  try { navigator.clipboard.writeText(text).then(() => done('Copied'), () => done('Copying is blocked here')); } catch (e) { done('Copying is blocked here'); }
+});
+
+function parseRecord(text) {
+  const out = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (!line) continue;
+    const parts = /[\t;]/.test(line) ? line.split(/[\t;]+/) : /\s/.test(line) ? line.split(/,?\s+/) : line.split(',');
+    const nums = parts.map(x => x.trim().replace(/%$/, '').replace(/,(?=\d{3}(\D|$))/g, '')).filter(x => x !== '').map(Number).filter(v => isFinite(v));
+    if (nums.length >= 2) out.push([nums[0], nums[1]]);   // first two numbers; dates and labels are skipped
+  }
+  return out;
+}
+$('unit').addEventListener('change', () => { $('rated').disabled = $('unit').value === 'pct'; });
+$('rated').disabled = true;
+$('usepaste').addEventListener('click', () => {
+  const rec = parseRecord($('paste').value), msg = $('pastemsg');
+  if (!rec.length) { msg.textContent = 'No line with two numbers was found.'; return; }
+  let k = 1;
+  if ($('unit').value === 'abs') {
+    const rated = Number($('rated').value);
+    if (!(rated > 0)) { msg.textContent = 'Enter the rated capacity to convert the values to %.'; $('rated').focus(); return; }
+    k = 100 / rated;
+  }
+  rec.sort((a, b) => a[0] - b[0]);
+  rows = rec.map(([e, c]) => ({efc: String(+e.toFixed(2)), cap: String(+(c * k).toFixed(1))}));
+  msg.textContent = `Loaded ${rec.length} check${rec.length > 1 ? 's' : ''}, sorted by EFC.`;
+  edited(); renderRows(); update();
+});
+$('phone').addEventListener('click', () => {
+  $('chg').value = 1; $('dis').value = 0.2; $('dod').value = 60; $('day').value = 1;
+  edited(); update();
+});
+$('quickgo').addEventListener('click', () => {
+  const cv = $('qcyc').value.trim(), mv = $('qcap').value.trim(), c = Number(cv), m = Number(mv), msg = $('quickmsg');
+  if (cv === '' || !(c >= 0)) { msg.textContent = 'Enter the cycle count.'; $('qcyc').focus(); return; }
+  if (mv === '' || !(m > 0)) { msg.textContent = 'Enter the maximum capacity in %.'; $('qcap').focus(); return; }
+  rows = ($('qnew').checked && c > 0) ? [{efc: '0', cap: '100'}, {efc: String(c), cap: String(m)}] : [{efc: String(c), cap: String(m)}];
+  msg.textContent = 'Filled the table below.';
+  edited(); renderRows(); update();
+  const box = $('readout').getBoundingClientRect();
+  if (box.top < 0 || box.bottom > innerHeight) $('readout').scrollIntoView({block: 'start'});
+});
+$('clear').addEventListener('click', () => {
+  rows = [{efc: '', cap: ''}];
+  presetId = null; renderPresets(); renderRows(); update(); $('efc-0').focus();
+});
+
+const ro = new ResizeObserver(() => { drawGauge(); drawChart(); });
+ro.observe($('gbox')); ro.observe($('fig'));
+const io = new IntersectionObserver(es => { $('mini').style.display = (!es[0].isIntersecting && innerWidth <= 760 && last) ? 'block' : 'none'; });
+io.observe($('readout'));
+if (document.fonts) document.fonts.ready.then(() => { measure = null; drawGauge(); });
+
+const saved = restore();
+if (saved) {
+  ['chg', 'dis', 'dod', 'day'].forEach(k => { $(k).value = saved[k] ?? ''; });
+  rows = saved.rows.map(r => ({efc: String(r.efc ?? ''), cap: String(r.cap ?? '')}));
+  presetId = PRESETS.some(p => p.id === saved.presetId) ? saved.presetId : null;
+  renderPresets(); renderRows(); update();
+} else {
+  $('day').value = 0.78;
+  applyPreset(PRESETS[0]);
+}
+fetch('models.json').then(res => { if (!res.ok) throw new Error(res.status); return res.json(); }).then(spec => {
+  predictor = new window.RULPredictor(spec);
+  update();
+}).catch(() => { $('range').textContent = 'The model file did not load. Reload the page to try again.'; });
+}
+</script>
+</body>
+</html>
