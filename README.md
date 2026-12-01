@@ -194,7 +194,46 @@ The page runs the ten final models of section 16 in the browser, with no server 
 
 ---
 
-## 4. Results in brief
+## 4. `experiments/`: development scripts and checks
+
+Scripts used while developing the study. The notebook holds the final analyses; these add the search over training procedures, the earlier versions of the follow-up analyses, and a script that recomputes the numbers in the report that the notebook does not print. Most of them read the notebook's held-out predictions through `common.py`, so run `run_notebook.py` once first:
+
+```bash
+python experiments/run_notebook.py      # 15-30 minutes on CPU, writes experiments/predictions.pkl
+python experiments/report_numbers.py    # prints each number next to the value quoted in the report
+```
+
+| Script | What it does |
+| --- | --- |
+| [`run_notebook.py`](experiments/run_notebook.py) | Runs the training notebook without sections 15–16 in a temporary folder and saves the held-out predictions of every deep-model run and of the quantile LSTM. A fresh run reproduced the predictions behind the report bit for bit. |
+| [`report_numbers.py`](experiments/report_numbers.py) | Recomputes the report's remaining numbers, and all of them match: median life of 1,373 EFC at 20–40% DoD against 545 EFC above 80%, the Spearman correlations of the usage conditions with life (DoD −0.76, discharge rate +0.39, charge rate −0.30 above 80% DoD), the end-of-life check of the intervals (in the last 20% of life, 21.3% of true values fell below the range and 9.9% above it), and the signed errors by stage of life. |
+| [`exp.py`](experiments/exp.py) | The harness used to choose the training procedure. It runs configurations given as JSON with the group folds; 16 configurations were compared, and [`rerun_A.txt`](experiments/rerun_A.txt) keeps the output of two of them. |
+| `common.py`, `run_extra.py`, `extra2.py`, `nested_conformal.py`, `lc.py`, `dqv_experiment.py`, `dqv_rf_check.py` | Earlier versions of the analyses in sections 9–14: the benchmark, the extrapolation baseline, conformal calibration, the learning curve and the voltage-curve features. |
+| [`check_missing_cycles.py`](experiments/check_missing_cycles.py) | The check behind the statement on missing cycles. It runs in Colab after the first cells of `01_build_dataset.ipynb` and needs the raw data. |
+
+[`experiments/README.md`](experiments/README.md) gives each script's inputs, outputs and arguments.
+
+---
+
+## 5. `tools/`: building the report and the poster
+
+| Script | Builds |
+| --- | --- |
+| [`build_docx.py`](tools/build_docx.py) | The Word version of the six-page report, from `paper/report.tex`. [`model_fig.tex`](tools/model_fig.tex) draws its model diagram. Needs pandoc, pdflatex and pdftoppm. |
+| [`build_poster.py`](tools/build_poster.py) | The 48 × 36 in poster, from `figures/` and the data. Needs python-pptx. |
+
+```bash
+python tools/build_docx.py Report_Template.docx battery_rul_report.docx
+python tools/build_poster.py poster_template.pptx battery_rul_poster.pptx
+```
+
+Both need the course templates, which are not in this repository because they are course material. With the templates used for the submission, the scripts reproduce the submitted Word file and poster exactly. The PDF comes from `paper/report.tex`: run `pdflatex report.tex` twice in `paper/`.
+
+Not in the repository: one-off scripts that only edited the text of the README, the report and the notebooks, prototypes that the notebook's sections replaced, and screenshot tests of the web page.
+
+---
+
+## 6. Results in brief
 
 Five-fold cross-validation by experimental group, errors in EFC on the 3,956 held-out tests (`figures/results.csv`):
 
@@ -219,11 +258,11 @@ Five-fold cross-validation by experimental group, errors in EFC on the 3,956 hel
 
 ---
 
-## 5. Reproducibility notes
+## 7. Reproducibility notes
 
-- Every training run sets `torch.manual_seed(seed)`, and the early-stopping groups are drawn with `np.random.RandomState(seed)`; the forests use `random_state=0`. On CPU, re-running `02_train_models.ipynb` reproduced `figures/results.csv` exactly.
+- Every training run sets `torch.manual_seed(seed)`, and the early-stopping groups are drawn with `np.random.RandomState(seed)`; the forests use `random_state=0`. On CPU, re-running `02_train_models.ipynb` reproduced `figures/results.csv` exactly, and `experiments/run_notebook.py` reproduced the held-out predictions bit for bit.
 - The training procedure (epochs, learning rate, mini-batches, early stopping and inputs) was chosen by comparing 16 configurations on the same test folds, so the deep-model errors are somewhat optimistic. The layer sizes and the forest settings were fixed beforehand and not tuned, so this bias favors the LSTM.
-- [`experiments/report_numbers.py`](experiments/report_numbers.py) recomputes the numbers in the report that the notebook does not print, such as the correlations of the usage conditions with life and the end-of-life check of the intervals.
+- [`experiments/report_numbers.py`](experiments/report_numbers.py) recomputes the numbers in the report that the notebook does not print (section 4).
 - Results for batteries other than the 250 mAh NMC/graphite pouch cells cycled at 30 °C are only indicative.
 
 ## Data and citation
