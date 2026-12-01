@@ -1,0 +1,27 @@
+\documentclass[10pt,border=3pt]{standalone}
+\usepackage{mathptmx}
+\usepackage{amsmath}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,fit}
+\begin{document}
+\begin{tikzpicture}[
+  node distance=1.9mm,
+  blk/.style={draw, rounded corners=2pt, align=center, font=\footnotesize, minimum width=34mm, minimum height=5.2mm, inner sep=1.5pt, fill=gray!8},
+  att/.style={blk, fill=blue!8},
+  arr/.style={-{Latex[length=1.6mm]}, thin}]
+\node[blk] (in) {Weekly tests $1..k$\\ 7 inputs per test};
+\node[blk, below=of in] (lstm) {LSTM, 32 units};
+\node[att, below right=2.6mm and -14mm of lstm] (att) {Causal self-attention\\ over states $\mathbf{h}_1..\mathbf{h}_k$};
+\node[blk, below=12.5mm of lstm] (cat) {Concatenate $[\mathbf{h}_k;\mathbf{c}_k]$};
+\node[blk, below=of cat] (fc1) {Linear $64\!\to\!32$ + Swish};
+\node[blk, below=of fc1] (fc2) {Linear $32\!\to\!1$};
+\node[blk, below=of fc2, fill=white] (out) {$\log \mathrm{RUL}_k$ (EFC)};
+\draw[arr] (in) -- (lstm);
+\draw[arr] (lstm.south) ++(-8mm,0) -- ([xshift=-8mm]cat.north) node[midway, left, font=\scriptsize] {$\mathbf{h}_k$};
+\draw[arr] (lstm.south) ++(8mm,0) |- ([yshift=0mm]att.north) ;
+\draw[arr] (att.south) |- ([yshift=0mm]cat.east) node[pos=0.25, right, font=\scriptsize] {$\mathbf{c}_k$};
+\draw[arr] (cat) -- (fc1);
+\draw[arr] (fc1) -- (fc2);
+\draw[arr] (fc2) -- (out);
+\end{tikzpicture}
+\end{document}

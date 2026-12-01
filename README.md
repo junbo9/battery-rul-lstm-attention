@@ -22,6 +22,8 @@ This README explains the code. The write-up of the study is in [`paper/report.md
 | [`data/`](data/) | The per-test table, the voltage-curve features, and a [data dictionary](data/README.md) with column definitions, units and the test protocol. |
 | [`figures/`](figures/) | Figures (`.png`) and result tables (`.csv`) written by the notebook. |
 | [`docs/`](docs/) | The web predictor: the final models running in the browser. |
+| [`experiments/`](experiments/) | Scripts used while developing the study: the search over training procedures, earlier versions of the follow-up analyses, and `report_numbers.py`, which recomputes the numbers in the report that the notebook does not print. |
+| [`tools/`](tools/) | Scripts that build the Word report and the poster from the repository (the course templates are not included). |
 | [`paper/`](paper/) | The report: [`report.md`](paper/report.md) (full, in Markdown), [`report.tex`](paper/report.tex) (six-page IEEE version) and [`report_full.tex`](paper/report_full.tex) (with appendices). |
 
 ## Quick start
@@ -221,6 +223,7 @@ Five-fold cross-validation by experimental group, errors in EFC on the 3,956 hel
 
 - Every training run sets `torch.manual_seed(seed)`, and the early-stopping groups are drawn with `np.random.RandomState(seed)`; the forests use `random_state=0`. On CPU, re-running `02_train_models.ipynb` reproduced `figures/results.csv` exactly.
 - The training procedure (epochs, learning rate, mini-batches, early stopping and inputs) was chosen by comparing 16 configurations on the same test folds, so the deep-model errors are somewhat optimistic. The layer sizes and the forest settings were fixed beforehand and not tuned, so this bias favors the LSTM.
+- [`experiments/report_numbers.py`](experiments/report_numbers.py) recomputes the numbers in the report that the notebook does not print, such as the correlations of the usage conditions with life and the end-of-life check of the intervals.
 - Results for batteries other than the 250 mAh NMC/graphite pouch cells cycled at 30 °C are only indicative.
 
 ## Data and citation
