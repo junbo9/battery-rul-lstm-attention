@@ -218,3 +218,7 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Written by the scripts in experiments/
+experiments/predictions.pkl
+experiments/results/
