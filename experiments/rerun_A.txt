@@ -1,4 +1,0 @@
-A0 full batch 300ep (initial setup)            MAE  159.1 +- 1.8 | ens  157.2 | RMSE  231.6 | medAPE  27.5 | bins   246   205   154   120    52
-   (122s) stop epochs: []
-A2 full batch 800ep cosine                     MAE  199.3 +- 6.0 | ens  184.1 | RMSE  293.3 | medAPE  30.3 | bins   236   259   230   154    54
-   (311s) stop epochs: []
