@@ -346,7 +346,7 @@ print('Tests per cell: median', int(steps.groupby('cell').size().median()), ', m
 steps.head()
 ```
 
-### 2.3 Sequences and folds
+### 2.3 Sequences and folds 
 
 Each cell becomes one sequence, padded to the longest (59 tests):
 
