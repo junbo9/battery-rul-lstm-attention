@@ -1,0 +1,25 @@
+Interval,Share of life used,Coverage (%),Median width (EFC)
+Spread of five runs,All,32.6,106.2
+Spread of five runs,0-20%,27.6,151.1
+Spread of five runs,20-40%,31.3,151.5
+Spread of five runs,40-60%,34.6,133.7
+Spread of five runs,60-80%,33.6,97.8
+Spread of five runs,80-100%,37.1,36.8
+"Quantile LSTM, 10-90%",All,73.2,361.9
+"Quantile LSTM, 10-90%",0-20%,76.4,664.9
+"Quantile LSTM, 10-90%",20-40%,74.4,493.2
+"Quantile LSTM, 10-90%",40-60%,72.6,370.5
+"Quantile LSTM, 10-90%",60-80%,73.5,253.2
+"Quantile LSTM, 10-90%",80-100%,68.8,88.2
+Quantile LSTM on 80% of training groups,All,73.2,386.1
+Quantile LSTM on 80% of training groups,0-20%,75.9,699.6
+Quantile LSTM on 80% of training groups,20-40%,73.3,531.1
+Quantile LSTM on 80% of training groups,40-60%,72.9,409.6
+Quantile LSTM on 80% of training groups,60-80%,73.0,271.5
+Quantile LSTM on 80% of training groups,80-100%,70.3,100.1
+Split-conformal quantile LSTM,All,76.2,444.1
+Split-conformal quantile LSTM,0-20%,78.2,720.1
+Split-conformal quantile LSTM,20-40%,79.1,599.2
+Split-conformal quantile LSTM,40-60%,76.3,475.7
+Split-conformal quantile LSTM,60-80%,75.7,302.8
+Split-conformal quantile LSTM,80-100%,71.8,100.6

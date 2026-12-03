@@ -2,9 +2,9 @@
 
 **MASC 520 Final Project** · Junbo Shim, Mork Family Department of Chemical Engineering and Materials Science, University of Southern California
 
-This README walks through the code. The code predicts the remaining useful life (RUL) of lithium-ion cells from their weekly capacity tests and usage conditions, and tests every model on usage conditions it never saw in training. It turns the raw ISU-ILCC records into one row per weekly test (section 1), trains an LSTM with causal self-attention and a Swish head next to two random-forest baselines and runs the follow-up analyses (section 2), and runs the final models in a web page (section 3). The study itself is written up in [`paper/report.md`](paper/report.md).
+This README walks through the code. The code predicts the remaining useful life (RUL) of lithium-ion cells from their weekly capacity tests and usage conditions, and tests every model on usage conditions it never saw in training. It turns the raw ISU-ILCC records into one row per weekly test (section 1), trains an LSTM with causal self-attention and a Swish head next to two random-forest baselines and runs the follow-up analyses (section 2), and runs the final models in a web page (section 3).
 
-Every part of the code that computes something is shown in full, in the order it runs. Left out are code that only draws figures (a comment marks each place where it was cut from a cell), the notebook's input form and the web page's interface, the scripts in [`tools/`](tools/) that build the Word report and the poster, and the scripts in `experiments/` other than `report_numbers.py`, which rerun the notebook, repeat its code, or are earlier versions and variants of its sections ([`experiments/README.md`](experiments/README.md) lists them).
+Every part of the final code that computes something is shown in full, in the order it runs. Left out are code that only draws figures (a comment marks each place where it was cut from a cell) and the interface code of the notebook's input form and of the web page.
 
 ![Workflow from raw records to prediction](figures/pipeline.png)
 
@@ -21,7 +21,7 @@ Every part of the code that computes something is shown in full, in the order it
 
 ## 1. Building the dataset: `01_build_dataset.ipynb`
 
-The raw data are the [ISU-ILCC Battery Aging Dataset](https://doi.org/10.25380/iastate.22582234), about 11 GB of JSON: for each of 251 cells, an RPT file with the reference performance test run every week and a cycling file with every charge and discharge. The notebook runs in Google Colab and reduces them to two small tables, saved to Drive and copied to `data/`: `rul_steps.csv`, one row per weekly test before the end of life, and `dqv_features.csv`, features of the discharge curve measured at each test. [`data/README.md`](data/README.md) defines every column and gives the citation.
+The raw data are the [ISU-ILCC Battery Aging Dataset](https://doi.org/10.25380/iastate.22582234), about 11 GB of JSON: for each of 251 cells, an RPT file with the reference performance test run every week and a cycling file with every charge and discharge. The notebook runs in Google Colab and reduces them to two small tables, saved to Drive and copied to `data/`: `rul_steps.csv`, one row per weekly test before the end of life, and `dqv_features.csv`, features of the discharge curve measured at each test. The dataset is described in T. Li, Z. Zhou, A. Thelen, D. Howey and C. Hu, "Predicting battery lifetime under varying usage conditions from early aging data," *Cell Reports Physical Science*, 2024 ([arXiv:2307.08382](https://arxiv.org/abs/2307.08382)), and is shared under CC BY 4.0. [`data/README.md`](data/README.md) defines every column.
 
 ### 1.1 Setup
 
@@ -304,7 +304,7 @@ Subsection 2.*N* is section *N* of the notebook. Four choices run through it:
 
 ### 2.1 Setup
 
-The notebook reads `data/rul_steps.csv`, or downloads it from this repository when it runs elsewhere, for example in Colab. Result tables and figures go to `figures/`.
+The notebook reads `data/rul_steps.csv`, or downloads it from `DATA_URL` when the file is not there, for example in Colab. Result tables and figures go to `figures/`.
 
 ```python
 import os
@@ -1376,7 +1376,7 @@ process.exit(worst < 1e-5 ? 0 : 1);
 Recomputes the numbers in the report that the notebook does not print. Each printed line ends with the value quoted in the report, in brackets.
 
 - **Part A** uses one row per cell from `data/rul_steps.csv`: the median life by depth of discharge, the spread of life within groups, and the Spearman correlations of the usage conditions with life, including the charge rate within depth-of-discharge bands.
-- **Part B** uses the notebook's held-out predictions. [`run_notebook.py`](experiments/run_notebook.py) runs the notebook without sections 15–16 and saves them in `predictions.pkl`, and [`common.py`](experiments/common.py) rebuilds the table, sequences and folds of sections 2.2–2.3 and loads them. Part B gives the coverage of the quantile LSTM overall and in the last 20% of life, the shares of true values below and above the range there, the effect of the 10 EFC floor on that coverage, and the mean signed error of the LSTM + attention + Swish ensemble by stage of life.
+- **Part B** uses the notebook's held-out predictions. `run_notebook.py` runs the notebook without sections 15–16 and saves them in `predictions.pkl`, and `common.py` rebuilds the table, sequences and folds of sections 2.2–2.3 and loads them. Part B gives the coverage of the quantile LSTM overall and in the last 20% of life, the shares of true values below and above the range there, the effect of the 10 EFC floor on that coverage, and the mean signed error of the LSTM + attention + Swish ensemble by stage of life.
 
 ```python
 """Numbers quoted in the report that 02_train_models.ipynb does not print.
