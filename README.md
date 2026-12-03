@@ -18,7 +18,7 @@ Every part of the final code that computes something is shown in full, in the or
 
 ## 1. Building the dataset: `01_build_dataset.ipynb`
 
-The raw data are the [ISU-ILCC Battery Aging Dataset]=, about 11 GB of JSON: for each of 251 cells, an RPT file with the reference performance test run every week and a cycling file with every charge and discharge. The notebook runs in Google Colab and reduces them to two small tables, saved to Drive and copied to `data/`: `rul_steps.csv`, one row per weekly test before the end of life, and `dqv_features.csv`, features of the discharge curve measured at each test. The dataset is described in T. Li, Z. Zhou, A. Thelen, D. Howey and C. Hu, "Predicting battery lifetime under varying usage conditions from early aging data," *Cell Reports Physical Science*, 2024 ([arXiv:2307.08382](https://arxiv.org/abs/2307.08382)), and is shared under CC BY 4.0. [`data/README.md`](data/README.md) defines every column.
+The raw data are the [ISU-ILCC Battery Aging Dataset]=, about 11 GB of JSON: for each of 251 cells, an RPT file with the reference performance test run every week and a cycling file with every charge and discharge. The notebook runs in Google Colab and reduces them to two small tables, saved to Drive and copied to `data/`: `rul_steps.csv`, one row per weekly test before the end of life, and `dqv_features.csv`, features of the discharge curve measured at each test. The dataset is described in T. Li, Z. Zhou, A. Thelen, D. Howey and C. Hu, "Predicting battery lifetime under varying usage conditions from early aging data," *Cell Reports Physical Science*, 2024 ([arXiv:2307.08382](https://arxiv.org/abs/2307.08382)), and is shared under CC BY 4.0. [`data/README.md`] defines every column.
 
 ### 1.1 Setup
 
