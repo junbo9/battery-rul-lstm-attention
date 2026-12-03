@@ -12,16 +12,13 @@ Every part of the final code that computes something is shown in full, in the or
 
 **Contents**
 
-1. [Building the dataset](#1-building-the-dataset-01_build_datasetipynb): [1.1 Setup](#11-setup) · [1.2 Reading the raw files](#12-reading-the-raw-files) · [1.3 One row per weekly test](#13-one-row-per-weekly-test) · [1.4 Voltage-curve features](#14-voltage-curve-features)
-2. [Training and evaluating the models](#2-training-and-evaluating-the-models-02_train_modelsipynb): [2.1 Setup](#21-setup) · [2.2 Data](#22-data) · [2.3 Sequences and folds](#23-sequences-and-folds) · [2.4 Model](#24-model) · [2.5 Training](#25-training) · [2.6 Random-forest baselines](#26-random-forest-baselines) · [2.7 Results](#27-results) · [2.8 How many weekly tests are needed](#28-how-many-weekly-tests-are-needed) · [2.9 Prediction intervals](#29-prediction-intervals) · [2.10 Same-condition benchmark](#210-same-condition-benchmark) · [2.11 Curve-fitting baseline](#211-curve-fitting-baseline) · [2.12 Which inputs the forest uses](#212-which-inputs-the-forest-uses) · [2.13 Voltage-curve features](#213-voltage-curve-features) · [2.14 Learning curve](#214-learning-curve) · [2.15 Attention weights](#215-attention-weights) · [2.16 Predicting RUL for a new cell](#216-predicting-rul-for-a-new-cell)
-3. [The web predictor](#3-the-web-predictor-docs): [3.1 Exporting the models](#31-exporting-the-models-export_modelspy) · [3.2 The models in JavaScript](#32-the-models-in-javascript-rulmodeljs) · [3.3 Checking the port](#33-checking-the-port-check_portjs)
-4. [Numbers quoted in the report](#4-numbers-quoted-in-the-report-experimentsreport_numberspy)
+
 
 ---
 
 ## 1. Building the dataset: `01_build_dataset.ipynb`
 
-The raw data are the [ISU-ILCC Battery Aging Dataset](https://doi.org/10.25380/iastate.22582234), about 11 GB of JSON: for each of 251 cells, an RPT file with the reference performance test run every week and a cycling file with every charge and discharge. The notebook runs in Google Colab and reduces them to two small tables, saved to Drive and copied to `data/`: `rul_steps.csv`, one row per weekly test before the end of life, and `dqv_features.csv`, features of the discharge curve measured at each test. The dataset is described in T. Li, Z. Zhou, A. Thelen, D. Howey and C. Hu, "Predicting battery lifetime under varying usage conditions from early aging data," *Cell Reports Physical Science*, 2024 ([arXiv:2307.08382](https://arxiv.org/abs/2307.08382)), and is shared under CC BY 4.0. [`data/README.md`](data/README.md) defines every column.
+The raw data are the [ISU-ILCC Battery Aging Dataset]=, about 11 GB of JSON: for each of 251 cells, an RPT file with the reference performance test run every week and a cycling file with every charge and discharge. The notebook runs in Google Colab and reduces them to two small tables, saved to Drive and copied to `data/`: `rul_steps.csv`, one row per weekly test before the end of life, and `dqv_features.csv`, features of the discharge curve measured at each test. The dataset is described in T. Li, Z. Zhou, A. Thelen, D. Howey and C. Hu, "Predicting battery lifetime under varying usage conditions from early aging data," *Cell Reports Physical Science*, 2024 ([arXiv:2307.08382](https://arxiv.org/abs/2307.08382)), and is shared under CC BY 4.0. [`data/README.md`](data/README.md) defines every column.
 
 ### 1.1 Setup
 
